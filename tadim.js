@@ -14,7 +14,7 @@ function loadEngine(){
    element.onload=resolve; element.onerror=reject
    element.src=src;document.head.append(element)
  })
- return engine??=Promise.all([script('kornet.js?v=4'),location.protocol==='file:'?script('yerel.js'):null])
+ return engine??=Promise.all([script('kornet.js?v=5'),location.protocol==='file:'?script('yerel.js'):null])
 }
 function screenMarkup(){
  return `<section class="journey" aria-label="Dört tat">
