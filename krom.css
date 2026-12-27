@@ -46,9 +46,7 @@
 [data-chapter="0"] .backdrop i:nth-child(1),[data-chapter="1"] .backdrop i:nth-child(2),[data-chapter="2"] .backdrop i:nth-child(3),[data-chapter="3"] .backdrop i:nth-child(4){opacity:1}
 .model{z-index:-1}
 .model .standin{position:absolute;top:46%;left:63%;translate:-50% -50%;width:min(46%,70svh);height:72%;object-fit:contain}
-.model .standin,.model canvas{transition:opacity .2s ease}
-.model.ready:not(.still) .standin,.model.still canvas{opacity:0}
-@media(prefers-reduced-motion:reduce){.model .standin,.model canvas{transition:none}}
+.model.ready .standin{display:none}
 .filmstrip button{background:#ffffff1a}
 .filmstrip img{padding:6%;object-fit:contain;object-position:center}
 .filmstrip button:hover{background:#ffffff32}

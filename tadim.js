@@ -6,7 +6,7 @@ const chapters=[
  {sku:3,lines:['Yaban mersini','& beyaz çikolata'],intro:'Yaban mersininin hafif ekşiliğiyle beyaz çikolatanın uyumu.'}
 ]
 let syncScreen
-const packetView=new URLSearchParams(location.search).get('ac')==='paket'
+const packetView=new URLSearchParams(location.search).get('ac')!=='kornet'
 let engine
 function loadEngine(){
  const script=src=>new Promise((resolve,reject)=>{
@@ -14,13 +14,13 @@ function loadEngine(){
    element.onload=resolve; element.onerror=reject
    element.src=src;document.head.append(element)
  })
- return engine??=Promise.all([script('kornet.js'),location.protocol==='file:'?script('yerel.js'):null])
+ return engine??=Promise.all([script('kornet.js?v=4'),location.protocol==='file:'?script('yerel.js'):null])
 }
 function screenMarkup(){
  return `<section class="journey" aria-label="Dört tat">
   <div class="screen">
    <div class="backdrop" aria-hidden="true">${chapters.map(()=>'<i></i>').join('')}</div>
-   <div class="model${packetView?'':' still'}" aria-hidden="true">${pic(packetView?'single':'cone',0,'','class="standin" fetchpriority="high"')}</div>
+   <div class="model" aria-hidden="true">${pic(packetView?'single':'cone',0,'','class="standin" fetchpriority="high"')}</div>
    <div class="wrap paper-copy">
      <div class="chapter-copy" aria-live="polite"></div>
      <div class="purchase"></div>
@@ -85,6 +85,7 @@ function bindScreen(){
   if(index!==current)paint(current,immediate||Math.abs(lastY-y)>h*1.6)
   const foil=lead?clamp(y/lead,0,1):1
   const standby=$('.standin',host)
+  standby.hidden=foil>=.5&&model!==null
   const src=foil<.5?'media/single0.webp':'media/cone'+chapters[current].sku+'.webp'
   if(standby.getAttribute('src')!==src)standby.src=src
   opening=foil<.94
