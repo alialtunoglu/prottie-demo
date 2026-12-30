@@ -8,9 +8,14 @@ const pic=(name,n,alt='',extra='')=>`<img src="media/${name}${n}.webp" alt="${al
 const fold=s=>s.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i')
 const rowProduct=(n,form)=>({n,form,title:titles[n],link:url(n,form),price:packs[form][0].price,label:form?'Tekli tablet çikolata':'6’lı kornet',img:form?'bar':'pack'})
 const catalogue=[0,1].flatMap(form=>tastes.map((_,n)=>rowProduct(n,form))).concat([
- {title:'Karma kutu',label:'3 tat · 6 kornet',link:'#karma/6',price:359,mix:[0,2,1],pick:0},
- {title:'Karma kutu',label:'3 tat · 10 kornet',link:'#karma/10',price:549,mix:[2,0,1],pick:1},
- {title:'Kendi kutunu oluştur',label:'4 tat · 6 veya 10 kornet',link:'#kutum',price:359,mix:[1,3,0],custom:true}
+ ...[
+  ['6','Kornet kolisi'],['8','Tablet kolisi'],['karma','Karışık koli']
+ ].map(([code,title])=>{
+    const mix=koli.preset(code),{packs,tablets}=koli.status(mix)
+    const label=[packs&&packs+' × 6’lı paket',tablets&&tablets+' tekli tablet'].filter(Boolean).join(' ve ')
+    return {title,label,link:'#karma/'+code,price:koli.price(mix),mix}
+ }),
+ {title:'Kendi kutunu oluştur',label:'6’lı kornet paketleri ve tekli tabletler',link:'#kutum',price:packs[1][0].price,mix:koli.preset('karma'),custom:true}
 ])
 const frame=(href,copy)=>`<a class="textlink" href="${href}">${copy} ${icon('arrow')}</a>`
 const crumbs=items=>`<nav class="crumbs" aria-label="Sayfa yolu"><a href="#anasayfa">Ana sayfa</a>${items.map(([text,href])=>`<i>/</i>${href?`<a href="${href}">${text}</a>`:`<span>${text}</span>`}`).join('')}</nav>`
@@ -21,7 +26,7 @@ const fade=(el,keyframes,time=550,delay=0)=>{
 }
 let sort="default",stopPage=()=>{},stories,heroJump
 function boxPicture(item){
- return `<div class="triplet">${item.mix.map((n,i)=>pic(item.pick?'ten':'pack',n)).join('')}</div>`
+ return `<div class="triplet">${cartonItems(item.mix).filter((_,i,all)=>[0,Math.floor(all.length/2),all.length-1].includes(i)).map(i=>pic(catalogue[i].img,catalogue[i].n)).join('')}</div>`
 }
 function recommendations(heading,list){
  return `<section class="wrap suggestions">
@@ -87,7 +92,7 @@ function productPage(n,form){
  ${nutritionTable(n,form)}
  <div class="variants"><div class="fine">Tat seçimi</div><div class="flavours">${tastes.map((v,i)=>`<a class="flavour" data-fl="${i}" title="${v.name}" href="${url(i,form)}" aria-label="${v.name}" ${i===n?'aria-current="page"':''}>${media('taste',i)}</a>`).join('')}</div></div>
  <div class="size-label"><span class="fine">Paket boyu</span><span id="price-each"></span></div>
- <div class="choices" role="group" aria-label="Paket boyu">${packs[form].map((pack,i)=>`<button data-do="choose" data-n="${i}" title="${pack.title}" aria-label="${pack.title}">${pack.title.replace(' paket','').replace('Koli · 12 adet','12’li koli').replace('Koli · ','')}</button>`).join('')}</div>
+ <div class="choices" role="group" aria-label="Paket boyu">${packs[form].map((pack,i)=>`<button data-do="choose" data-n="${i}" title="${pack.title}" aria-label="${pack.title}">${pack.title.replace(' paket','').replace('Toplu · 12 adet','12’li').replace('Toplu · ','')}</button>`).join('')}</div>
  <div class="frequency" role="group" aria-label="Teslimat">
  <button data-do="frequency" data-n="0"><i></i>Tek seferlik <strong id="once"></strong></button>
  <button data-do="frequency" data-n="1"><i></i>Aylık abonelik <small>−%10</small><strong id="monthly"></strong></button></div>
@@ -96,7 +101,7 @@ function productPage(n,form){
  <div class="note ship"></div>
  <details><summary>İçindekiler ve alerjenler</summary>${ingredients(n,form)}</details>
  <details><summary>Saklama ve teslimat</summary><p>Oda sıcaklığında saklanır. Özel soğuk paketleme gerektirmez. Saklama koşulları için ürün etiketini kontrol et.</p></details>
- <details><summary>Paket ve koli seçenekleri</summary><p>${form?'Bir koli 12 tablet içerir.':'6’lı paketlerden 10 veya 10’lu paketlerden 5 adet bir koli oluşturur.'} Koli adedine ulaştığında indirimli fiyat otomatik uygulanır.</p></details>
+ <details><summary>Paket ve toplu alım seçenekleri</summary><p>${form?'12 tabletlik toplu alım seçeneği vardır.':'Toplu alım için 10 adet 6’lı paket ya da 5 adet 10’lu paket seçebilirsin.'} Aynı üründe bu adede ulaştığında indirimli fiyat otomatik uygulanır. Farklı tatlar için <a class="under" href="#kutum">Kutunu oluştur</a></p></details>
  </div></div>
  </section>${recommendations(form?'Aynı tatlar, çıtır külahlar':'Tablet çikolatalar',[0,1,2,3].map(i=>i+(form?0:4)))}`
  const strip=$('.pictures'), opts=$('.options')
@@ -134,8 +139,8 @@ function updatePrice(){
  const price=p.price*(regular?.9:1), total=lineCost({form,pick:choice,price,qty:amount,subscription:regular})
  $('#detail-add').innerHTML=`Sepete ekle <span>${money(total)}</span>`
  $('#price-each').textContent=money(total/(amount*p.count))+' / adet'
- const desc=choice>=2?p.title.replace('Koli · ','')+' kornetlik koli · ':''
- $('.ship').textContent=(total<price*amount-.01?'Koli fiyatı uygulandı. ':desc)+(regular?'Her ay teslimat':'Üye olmadan satın alabilirsin')
+ const desc=choice>=2?p.count+' kornet · ':''
+ $('.ship').textContent=(total<price*amount-.01?'Toplu alım fiyatı uygulandı. ':desc)+(regular?'Her ay teslimat':'Üye olmadan satın alabilirsin')
  const thumb=$('.mini-nav button')
  if(!form&&!thumb.classList.contains(choice%2?'ten':'pack')){
    photos=photosFor(n,form)
@@ -162,7 +167,7 @@ function zoom(i){
 
 
 function menu(){
- show('Menü',`<nav class="menu-links">${paths.map((path,i)=>frame(path,categories[i])).join('')}${frame('#kutum','Kutunu oluştur')}${frame('#topluluk','İlk ısırık')}<button data-do="account">Aboneliğim ${icon('user')}</button><button data-do="about">Hakkımızda ${icon('arrow')}</button></nav>`)
+ show('Menü',`<nav class="menu-links">${paths.map((path,i)=>frame(path,categories[i])).join('')}${frame('#kutum','Kutunu oluştur')}${frame('#topluluk','İlk ısırık')}<button data-do="account">Aboneliğim ${icon('user')}</button>${frame('#biz-kimiz','Biz kimiz')}${frame('#uretim','Üretim')}${frame('#icindekiler','İçindekiler')}</nav>`)
  $('.hamburger').setAttribute('aria-expanded','true')
 }
 function search(){
@@ -182,7 +187,7 @@ Object.assign(actions,{
  benefit:()=>info('Her ay %10 indirim',`<p>Kornet veya tabletini seçip “Aylık abonelik”i işaretle. Her gönderide %10 indirim kazanırsın. Aboneliğim’den ara verebilir, tadı değiştirebilir veya aboneliğini iptal edebilirsin.</p><a href="#magaza" class="cta">Mağazaya git ${icon('arrow')}</a>`),
  quick:i=>{
   const a=catalogue[i]
-  if(a.mix)add(0,0,a.pick,false,1,a.pick?[4,3,3,0]:[2,2,2,0])
+  if(a.mix)addCarton(a.mix)
   else add(a.n,a.form)
  }
 })
@@ -193,11 +198,11 @@ function step(where,dir){
  if(where==='fan')stories?.(dir)
 }
 document.addEventListener('keydown',e=>{
- if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select,textarea'))return
+ if(e.defaultPrevented||e.target.closest('.shelf,#icindekiler')||!['ArrowLeft','ArrowRight'].includes(e.key)||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select,textarea'))return
  const dir=e.key==='ArrowRight'?1:-1
  if(panel.open){if(panel.classList.contains('lightbox'))step('photos',dir);return}
  if(onScreen($('.films'))||e.target.closest('.films'))step('fan',dir)
- else if(onScreen($('.screen')))step('hero',dir)
+ else if(onScreen($('.screen,.duo')))step('hero',dir)
 })
 document.addEventListener('click',e=>{
  const move=e.target.closest('[data-axis]')
@@ -237,11 +242,13 @@ function route(back=false){
    productPage(n,+(a==='tablet'))
  }else if(page==='magaza')shop(a)
  else if(kit)builder(page,a)
- else home()
- document.title=(pdp?titles[n]+' · '+formNames[product.form]:page==='magaza'?'Mağaza':kit?'Kornet kutusu':page==='topluluk'?'İlk ısırık':'Proteinli atıştırmalıklar')+' · prottie'
+ else if(page==='biz-kimiz')main.innerHTML=bizMarkup()
+ else if(page==='uretim')main.innerHTML=uretimMarkup()
+ else home(page==='deneyim'||(!page&&['kornet','paket'].includes(new URLSearchParams(location.search).get('ac'))))
+ document.title=(pdp?titles[n]+' · '+formNames[product.form]:page==='magaza'?'Mağaza':kit?'Kutunu oluştur':({'biz-kimiz':'Biz kimiz',uretim:'Üretim',topluluk:'İlk ısırık',icindekiler:'İçindekiler',deneyim:'Korneti aç'})[page]||'Proteinli atıştırmalıklar')+' · prottie'
  all('.mast a').forEach(link=>link.toggleAttribute('data-active',link.hash==='#'+page||pdp&&link.hash==='#magaza'))
- const person=$('#elciler')
- const y=page==='topluluk'&&person?person.getBoundingClientRect().top+scrollY-$('#header').offsetHeight:0
+ const section=page==='topluluk'?$('#elciler'):page==='icindekiler'?$('#icindekiler'):null
+ const y=section?section.getBoundingClientRect().top+scrollY-$('#header').offsetHeight:0
  scrollTo(0,back&&history.state?.y!=null?history.state.y:y)
  if(!kit&&!pdp&&page!=='magaza')syncScreen?.(true)
  if(page==='rapor')report()

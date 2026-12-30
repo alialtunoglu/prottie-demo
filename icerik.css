@@ -1,0 +1,154 @@
+/* Ingredient dial. Only the upper arc is exposed, as on a rotating product display. */
+.ic {
+ --ic-rule:rgb(255 237 211 / .29);
+ color:#fffaf1;
+ background:radial-gradient(ellipse 54% 106% at 25% 81%,#93603d 0,#51301e 57%,transparent 100%),#271813;
+ position:relative;isolation:isolate
+}
+.ic::before{content:"";position:absolute;inset:0;z-index:-1;background:url(media/grain.svg);opacity:.64;pointer-events:none}
+.ic-layout{display:grid;grid-template-columns:54% 38%;gap:5.5%;align-items:center}
+.ic-wheel{
+ position:relative;align-self:stretch;overflow:clip;touch-action:pan-y pinch-zoom;
+ user-select:none;-webkit-user-select:none;cursor:grab
+}
+.ic-wheel::before{content:"";display:block;padding-top:65%}
+.ic-dial{
+ width:100%;aspect-ratio:1;position:absolute;left:0;bottom:0;translate:0 39%;
+ border-radius:50%;container-type:inline-size
+}
+.ic-ring{position:absolute;inset:0;border-radius:50%;transition:transform .56s var(--ease)}
+.ic-wheel.ic-dragging,.ic-dragging .ic-pick{cursor:grabbing}
+.ic-dragging .ic-ring,.ic-spinning .ic-ring{transition:none;will-change:transform}
+.ic-dragging .ic-copy,.ic-dragging .ic-pick img,.ic-dragging .ic-centre img{transition-duration:.12s}
+.ic-ring::before,.ic-ring::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.ic-ring::before{inset:16.5%;border:1px solid var(--ic-rule)}
+.ic-ring::after{
+ inset:29%;background:repeating-conic-gradient(#ffe4bb96 0 .36deg,transparent .36deg 3deg);
+ mask:radial-gradient(closest-side,transparent 93%,#000 94%)
+}
+.ic-pick{
+ width:14%;height:22%;position:absolute;top:5.5%;left:43%;
+ transform-origin:50% 44.5cqw;transform:rotate(var(--angle));z-index:1;
+ touch-action:pan-y pinch-zoom
+}
+.ic-pick:enabled:active{scale:1}
+.ic-pick img{
+ width:100%;height:100%;object-fit:contain;pointer-events:none;
+ filter:drop-shadow(1cqw 1.6cqw .9cqw #16080169);
+ transition:transform .5s var(--ease)
+}
+.ic-pick[aria-pressed="true"] img{transform:translateY(-7%) scale(1.2)}
+.ic-spinning .ic-pick img{transform:none}
+/* The flavour photograph spins with the packs. The lettering stays upright. */
+.ic-centre,.ic-spin{position:absolute;inset:32%;border-radius:50%;overflow:hidden}
+.ic-centre{
+ pointer-events:none;background:#482719;
+ box-shadow:0 0 0 .7cqw #42220e,0 0 0 calc(.7cqw + 1px) #ffe3b360,0 0 1.7cqw #331300
+}
+.ic-centre img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+.ic-centre img.ic-shown{opacity:1}
+.ic-spin{
+ color:#fffaf0;touch-action:pan-y pinch-zoom;
+ background:radial-gradient(ellipse 65% 54% at 50% 48%,#210d05c9 2%,#271005a6 57%,#1d090310 88%);
+ transition:box-shadow .18s
+}
+.ic-spin:focus-visible{outline:3px solid #fffaf1;outline-offset:-4px}
+.ic-spin:enabled:active{scale:1;box-shadow:inset 0 .5cqw 1.8cqw #220c05a6}
+.ic-spin[aria-disabled]{cursor:progress}
+.ic-dragging .ic-spin{cursor:grabbing}
+.ic-sign,.ic-wordmark{
+ position:absolute;left:50%;top:41%;translate:-50% -50%;
+ transition:opacity .18s,scale .4s var(--ease),rotate .55s var(--ease),translate .45s var(--ease)
+}
+.ic-sign{
+ width:68%;aspect-ratio:184/96;display:grid;place-items:center;
+ font:italic 470 clamp(20px,6.1cqw,68px)/1 var(--serif);letter-spacing:-.035em;
+ padding-top:.12em;rotate:-5deg;text-shadow:0 2px 6px #0004
+}
+.ic-sign svg{position:absolute;inset:0;width:100%;height:100%;transition:rotate .55s var(--ease)}
+.ic-sign path{
+ vector-effect:non-scaling-stroke;stroke-width:clamp(1.45px,.26cqw,2.6px)
+}
+.ic-grip{
+ position:absolute;inset-inline:0;top:62%;font-size:clamp(11px,2.6cqw,15px);
+ line-height:1.15;font-weight:540;text-shadow:0 1px 4px #0009;transition:opacity .2s
+}
+.ic-wordmark{top:46%;width:49%;height:auto;filter:brightness(0) invert(1);opacity:0;scale:.74;rotate:-9deg}
+@media(hover:hover){
+ .ic-spin:not([aria-disabled]):hover .ic-sign{scale:1.08;rotate:-1deg}
+ .ic-spin:hover svg{rotate:5deg}
+}
+.ic-spin:focus-visible svg{rotate:5deg}
+.ic-spin:enabled:active .ic-sign,.ic-dragging .ic-spin .ic-sign{scale:.92;transition-duration:.1s}
+.ic-used .ic-grip{opacity:0}
+.ic-used .ic-sign{translate:-50% -36%}
+.ic-used:not(.ic-dragging) .ic-spin:not([aria-disabled]) .ic-sign{transition-delay:.06s}
+.ic-spinning .ic-sign{opacity:0;scale:.76;rotate:10deg;transition-duration:.15s}
+.ic-spinning .ic-wordmark{opacity:1;scale:1;rotate:0deg;transition-delay:.13s}
+.ic-label{min-width:0;padding:clamp(32px,3.4vw,72px) 0;font-size:clamp(15px,1.16vw,19px)}
+.ic-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--ic-rule)}
+.ic-label h2{font:420 italic clamp(28px,2.5vw,46px)/1 var(--serif);letter-spacing:-.035em;padding:.12em 0 clamp(12px,1.2vw,20px)}
+.ic-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ic-result{font-size:clamp(13px,1.1vw,17px);font-weight:520;color:#ffdeac}
+.ic-spinning .ic-result{color:#fffaf1}
+.ic-spinning .ic-link{opacity:.55}
+.ic-index{display:flex;align-items:center;justify-content:space-between;font-size:.88em;margin:1.35em 0 1em;font-variant-numeric:tabular-nums}
+.ic-index>span+span{color:#e6d4c5}
+.ic-number{color:#fff}
+#ic-label{display:grid;grid-template-columns:minmax(0,1fr)}
+.ic-copy{display:flex;min-width:0;flex-direction:column;grid-area:1/1;transition:opacity .32s,transform .45s var(--ease)}
+.ic-copy[inert]{visibility:hidden;opacity:0;transform:translateY(.6em)}
+.ic-copy h3{font:435 clamp(36px,3.7vw,70px)/1 var(--serif);letter-spacing:-.043em;text-wrap:balance}
+.ic-description{flex:1;display:flex;flex-direction:column;justify-content:center;margin-top:.75em;line-height:1.5;max-width:44ch;text-wrap:pretty}
+.ic-description p+p{padding-top:.65em;color:#e7d6c9;font-size:.83em;max-width:53ch}
+.ic-label .nutrition{
+ --pdp-caption:#e7d6c9;--pdp-line:var(--ic-rule);
+ width:100%;margin-top:1.3em;border-spacing:0;font-variant-numeric:tabular-nums;
+ border-block:1px solid var(--ic-rule)
+}
+.ic-label .nutrition caption{font-size:14px;padding-bottom:10px}
+.ic-label .nutrition th{padding-top:13px}
+.ic-label .nutrition td{padding-bottom:13px;font-size:18px}
+.ic-label .nutrition td small{color:var(--pdp-caption)}
+.ic-link{margin-top:1.2em}
+@media(min-width:1061px){
+ .ic-wheel{margin-inline:calc(-1 * min(var(--g),3vw))}
+}
+@media(min-width:761px) and (max-width:960px){
+ .ic-dial{top:50%;bottom:auto;translate:0 -50%}
+ .ic-wheel::before{padding-top:104%}
+}
+@media(min-width:761px) and (max-width:1060px){
+ .ic-layout{grid-template-columns:55% 44%;gap:1%;width:calc(100% - 2 * var(--g))}
+ .ic-wheel{margin-left:calc(-.55 * var(--g))}
+ .ic-label{font-size:14px;padding:28px 0}
+ .ic-index{margin:1.2em 0}
+ .ic-copy h3{font-size:34px}
+ .ic-link{margin-top:.6em}
+ .ic-description p+p{font-size:12px}
+}
+@media(max-width:760px){
+ .ic{background:radial-gradient(ellipse 90% 52% at 50% 24%,#8f5a37 0,#4b2c1b 57%,transparent 100%),#271813}
+ .ic-layout{display:block;max-width:510px}
+ .ic-wheel{margin-inline:calc(-1 * min(12px,var(--g)));padding-top:14px}
+ .ic-wheel::before{padding-top:64%}
+ .ic-dial{translate:0 40%}
+ .ic-label{position:relative;padding:15px 0 34px;border-top:1px solid var(--ic-rule);font-size:15px}
+ .ic-label h2{padding-bottom:10px}
+ .ic-index{margin:.88em 0}
+ .ic-link{margin-top:8px}
+ .ic-description p+p{font-size:13px}
+ .ic-copy h3{font-size:clamp(31px,8.3vw,38px)}
+}
+@media(max-width:380px),(min-width:761px) and (max-width:860px){
+ .ic-label .nutrition caption{font-size:13px}
+ .ic-label .nutrition caption small{font-size:11px}
+ .ic-label .nutrition th{font-size:11px;padding-inline:1px}
+ .ic-label .nutrition td{font-size:15px;padding-inline:1px}
+ .ic-label .nutrition td small{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ic-ring,.ic-pick img,.ic-centre img,.ic-copy,.ic-grip,.ic-spin,.ic-wordmark,.ic-sign,.ic-sign svg{transition:none}
+ .ic-wheel .ic-spin svg{rotate:none}
+ .ic-wheel .ic-spin:is(:hover,:active) .ic-sign{scale:1;rotate:-5deg}
+}

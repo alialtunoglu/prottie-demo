@@ -90,7 +90,7 @@ function bindScreen(){
   if(standby.getAttribute('src')!==src)standby.src=src
   opening=foil<.94
   stage.classList.toggle('can-turn',!reduce.matches&&foil>=.999&&Math.abs(raw-Math.round(raw))<.085)
-  const next=$('.next-taste span'),label=opening?'Paketi aç':index===3?'Kornetlere geç':'Sonraki tat'
+  const next=$('.next-taste span'),label=opening?'Paketi aç':index===3?'Paketlere geç':'Sonraki tat'
   if(next.parentElement.getAttribute("aria-label")!==label){next.textContent=label;next.parentElement.setAttribute("aria-label",label)}
   model?.sync(raw,index,reduce.matches?Math.round(foil):foil,!reduce.matches,visible,immediate)
   $('.trail i').style.transform='scaleX('+((raw+1)/4)+')'
@@ -127,25 +127,25 @@ function bindScreen(){
  }
 }
 // Photographs carry the colour, price and pack contents remain visible.
-function card(item){
- const {title,n,form,mix,price,label,link,pick,custom}=item
- const image=mix?`<div class="smallbox">${(custom?[0,1,2,3,0,1]:pick?[0,1,2,0,1,2,0,1,2,0]:[0,1,2,0,1,2]).map(i=>pic('single',i)).join('')}</div>`:
-   (form?`<div class="bar-set">${pic('bar',n,title,'loading="lazy"')}${pic('tablet',n,'','loading="lazy"')}</div>`:pic('studio',n,title,'loading="lazy"'))+
+function card(item,shelf=false){
+ const {title,n,form,mix,price,label,link,custom}=item
+ const image=mix?cartonArt(mix,custom):
+   (shelf?`<div class="packshot">${pic(item.img,n,title,'loading="lazy"')}</div>`:form?`<div class="bar-set">${pic('bar',n,title,'loading="lazy"')}${pic('tablet',n,'','loading="lazy"')}</div>`:pic('studio',n,title,'loading="lazy"'))+
    pic(form?'bitter':'macro',n,'','loading="lazy" class="switch"')
- const desc=mix?label:form?'Tablet çikolata · Tekli':'Proteinli kornet · 6 adet'
+ const desc=mix?label:form?'Tablet çikolata · Tekli':'Proteinli kornet · 6’lı paket'
  return `<article class="stock" data-fl="${mix?'box':n}">
   <a href="${link}" class="goods" aria-label="${title}, ${desc}">
     <div class="stockshot">${image}</div>
     <h3>${title}</h3><p>${desc}</p>
-    <div class="prices">${custom?'₺359 – ₺549':money(price)} ${!custom&&!form?`<span>${money(price/(pick?10:6))} / adet</span>`:''}</div>
+    <div class="prices">${custom?'İçeriğe göre fiyat':money(price)} ${!mix&&!form?`<span>${money(price/6)} / adet</span>`:''}</div>
   </a>
   ${custom?`<a class="take" href="#kutum">Oluştur ${icon('arrow')}</a>`:`<button class="take" data-do="quick" data-n="${catalogue.indexOf(item)}" aria-label="${title}, ${desc} sepete ekle">Ekle ${icon('plus')}</button>`}
  </article>`
 }
 function shop(category){
  const idx=Math.max(0,paths.indexOf('#magaza'+(category?'/'+category:'')))
- const head=['Mağaza','Kornetler','Tablet çikolatalar','Kornet kutuları']
- const intro=['Kornetleri 6’lı ve 10’lu paketlerde, tablet çikolataları tekli alabilirsin. Dört tadı denemek için kendi kutunu oluştur.','Çıtır külah, dört farklı dolgu. Tek tatlı paketler 6 veya 10 adet.','Dört farklı dolguyla sütlü ve beyaz çikolata. Tekli veya 12’li koli.','Hazır kutularda üç tat var. Kendi kutunu oluşturursan dört tadı da seçebilirsin.']
+ const head=['Mağaza','Kornetler','Tablet çikolatalar','Kutular']
+ const intro=['Kornetleri 6’lı ve 10’lu paketlerde, tablet çikolataları tekli alabilirsin. Dört tadı denemek için kendi kutunu oluştur.','Çıtır külah, dört farklı dolgu. Tek tatlı paketler 6 veya 10 adet.','Dört farklı dolguyla sütlü ve beyaz çikolata. Tekli veya 12’li toplu alım.','Hazır bir koli seç veya 6’lı kornet paketleriyle tekli tabletleri dilediğin gibi bir araya getir.']
  main.innerHTML=`<section class="wrap market">
  <div class="shelf-title"><div><h1>${head[idx]}</h1><p>${intro[idx]}</p></div><a href="#kutum" class="box-link">Kutunu oluştur ${icon('out')}</a></div>
  <div class="catalog-nav"><nav aria-label="Koleksiyonlar">${paths.map((path,i)=>`<a href="${path}" ${i===idx?'aria-current="page"':''}>${categories[i]}</a>`).join('')}</nav>
@@ -156,26 +156,29 @@ function shop(category){
  const display=()=>{
   const list=catalogue.filter(item=>!idx||(idx===3?item.mix:item.form===idx-1))
   if(sort!=='default')list.sort((a,b)=>(a.price-b.price)*(sort==='low'?1:-1))
-  $('.grid').innerHTML=list.map(card).join('')
+  $('.grid').innerHTML=list.map(item=>card(item)).join('')
  }
  select.onchange=()=>{sort=select.value;display()}
  display()
 }
 function invitation(){
  return `<section class="invitation">
- <a class="basket-scene" href="#kutum" aria-label="Dört tatlı kornet kutusunu oluştur">
+ <a class="basket-scene" href="#kutum" aria-label="Kornet paketleri ve tabletlerle kutunu oluştur">
   <div class="case-logo">${picLogo()}</div>
-  <div class="smallbox">${[0,1,2,3,0,1].map(i=>pic('single',i,'','loading="lazy"')).join('')}</div>
+  ${cartonArt(koli.preset("karma"))}
  </a>
  <div class="invitation-copy"><h2>Kutuna hangileri girsin?</h2>
- <p>Altı ya da on kornet. Dört tattan dilediğin kadar seç.</p>
+ <p>6’lı kornet paketlerini ve tekli tablet çikolataları aynı kutuda bir araya getir.</p>
  <a href="#kutum" class="cta">Kutunu oluştur ${icon('arrow')}</a></div></section>`
 }
 function picLogo(){return '<img width="150" src="media/prottie.svg" alt="prottie">'}
-function home(){
- main.innerHTML=screenMarkup()+recommendations('Proteinli kornetler',[0,1,2,3])+filmMarkup()+invitation()
- const detach=bindScreen(),clearFilms=bindFilms()
- stopPage=()=>{detach();clearFilms()}
+function cartonArt(counts,custom=false){
+ const list=custom?[0,1,6,null,null,null,null,null]:cartonItems(counts)
+ return `<div class="smallbox carton-art" style="--cols:${Math.ceil(list.length/2)}">${list.map(i=>i===null?'<span class="spare">'+icon('plus')+'</span>':pic(catalogue[i].img,catalogue[i].n,'','loading="lazy"')).join('')}</div>`
 }
-
-
+function home(unwrap=false){
+ main.innerHTML=(unwrap?screenMarkup():sceneMarkup())+shelfMarkup()+filmMarkup()+icerikMarkup()+invitation()+sertifikaMarkup()
+ const detach=unwrap?bindScreen():bindScene(),clearShelf=bindShelf(),clearFilms=bindFilms()
+ bindIcerik()
+ stopPage=()=>{detach();clearShelf();clearFilms()}
+}

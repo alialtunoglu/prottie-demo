@@ -25,8 +25,8 @@ const tastes = [
 ]
 const formNames=['Kornet','Tablet çikolata']
 const packs=[
-  [{title:'6’lı paket',count:6,price:359},{title:'10’lu paket',count:10,price:549},{title:'Koli · 10 × 6',count:60,price:2990},{title:'Koli · 5 × 10',count:50,price:2490}],
-  [{title:'Tekli',count:1,price:99},{title:'Koli · 12 adet',count:12,price:990}]
+  [{title:'6’lı paket',count:6,price:359},{title:'10’lu paket',count:10,price:549},{title:'Toplu · 10 × 6',count:60,price:2990},{title:'Toplu · 5 × 10',count:50,price:2490}],
+  [{title:'Tekli',count:1,price:99},{title:'Toplu · 12 adet',count:12,price:990}]
 ]
 const money=n=>'₺'+Number(n.toFixed(2)).toLocaleString('tr-TR',{minimumFractionDigits:Number.isInteger(+n.toFixed(2))?0:2})
 const sum=a=>a.reduce((x,y)=>x+y,0)
@@ -43,7 +43,9 @@ const store=(key,value)=>{try{localStorage.setItem('prottie-krom:'+key,JSON.stri
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 const panel=$('#sheet'),main=$('main')
 let cart=read('cart',[]),coupon=read('coupon',''),product,choice,regular,amount
-let box=[0,0,0,0],capacity=6,plans=read('plans',[])
+// Minimum payable total in TL after discounts. null disables this check.
+const orderRules={minimumTL:null}
+let box=koli.empty(),plans=read('plans',[])
 const ref=new URLSearchParams(location.search).get('ref') || location.pathname.slice(1)
 const linked=tastes.find(t=>t.slug===ref)
 const mixes=['3-2-1-0','1-3-1-1','1-1-3-1','1-1-1-3']
@@ -67,16 +69,23 @@ function swipe(el,fn){
   })
 }
 function lineCost({form,pick,custom,price,qty,subscription}){
+  if(custom)return price*qty
   const bulk=packs[form][form?1:pick+2]
-  if(custom||!bulk)return price*qty
+  if(!bulk)return price*qty
   const group=bulk.count/packs[form][pick].count
   return Math.floor(qty/group)*bulk.price*(subscription?0.9:1)+(qty%group)*price
 }
 function stepper(action,n,q,label,upper=false,lower=q===0){
   return `<span class="stepper"><button data-do="${action}" data-n="${n}" data-dir="-1" ${lower?'disabled':''} aria-label="${label} azalt">${icon('minus')}</button><output>${q}</output><button data-do="${action}" data-n="${n}" data-dir="1" ${upper?'disabled':''} aria-label="${label} artır">${icon('plus')}</button></span>`
 }
-function ingredients(n,form=0){
-  return `<p>${form?tastes[n].bar:tastes[n].lead}</p><p>Bu bir tat tasviridir. Tam liste ve alerjen bilgileri henüz onaylanmadı. Alerjenler için ürün etiketini esas al.</p>`
+// Only publish a label after receiving the complete approved text for this SKU.
+// Key: kornet/<taste id> or tablet/<taste id>. Value: { contents, allergens }.
+const productLabels={}
+function ingredients(n,form=0,compact=false){
+  const label=productLabels[(form?'tablet/':'kornet/')+tastes[n].id]
+  if(label?.contents && label.allergens)return `<p>${label.contents}</p><p><strong>Alerjenler</strong> · ${label.allergens}</p>`
+  const note=compact?'İçindekiler ve alerjen bilgileri henüz kesinleşmedi.':'Bu açıklama tadı anlatır. İçindekiler ve alerjenler için onaylı ürün etiketi bekleniyor.'
+  return `<p>${form?tastes[n].bar:tastes[n].lead}</p><p>${note}</p>`
 }
 function show(title,body,style='drawer'){
   $('video',panel)?.pause()
@@ -114,10 +123,28 @@ function add(n,form=0,pick=0,subscription=false,qty=1,custom=null){
   else cart.push({id,n,form,pick,subscription,custom:custom?.slice(),qty,price:p.price*(subscription?.9:1)})
   syncCart();showCart()
 }
+function cartonItems(counts){
+  return counts.flatMap((qty,i)=>Array(qty).fill(i))
+}
+function addCarton(counts){
+  if(!koli.status(counts).valid||!sum(counts))return
+  const id='koli.'+counts.join('-')
+  const old=cart.find(row=>row.id===id)
+  if(old)old.qty++
+  else cart.push({id,custom:counts.slice(),price:koli.price(counts),qty:1})
+  syncCart();showCart()
+}
 function itemName(row){
+  if(row.custom?.length===8){
+    const {packs,tablets}=koli.status(row.custom)
+    return packs&&tablets?'Karışık koli':packs?'Kornet kolisi':'Tablet kolisi'
+  }
   return row.custom?(sum(row.custom)===10?'10’lu':'6’lı')+' özel kutu':tastes[row.n].name
 }
 function itemInfo(row){
+  if(row.custom?.length===8){
+    return row.custom.map((q,i)=>q?q+' × '+tastes[i%4].name+(i<4?' (6’lı kornet)':' (tablet)'):'').filter(Boolean).join(' · ')
+  }
   if(row.custom)return row.custom.map((q,n)=>q?q+' × '+tastes[n].name:'').filter(Boolean).join(', ')
   return formNames[row.form]+' · '+packs[row.form][row.pick].title+(row.subscription?' · Her ay':'')
 }
@@ -132,11 +159,22 @@ function cost(){
     ${coupon?`<div class="row">${coupon} · %10 indirim <span>−${money(discount)}</span></div>`:''}
     <div class="row"><strong>Toplam</strong><strong>${money(total)}</strong></div></div>`
 }
+function orderGap(){
+  return Math.max(0, Math.round((orderRules.minimumTL||0)*100)-Math.round(totals().total*100))/100
+}
+function minimumNotice(){
+  if(!orderRules.minimumTL)return ''
+  const gap=orderGap()
+  return `<p class="minimum" role="status">Minimum sipariş tutarı ${money(orderRules.minimumTL)}. ${gap?'Sepetine '+money(gap)+' daha ekle.':'Minimum tutara ulaştın.'}</p>`
+}
 function promos(){
   return coupon?`<div class="coupon row"><strong>${icon('check')} ${coupon} uygulandı</strong><button class="under" data-do="uncode">Kaldır</button></div>`:`<form id="discount"><label for="code">İndirim veya elçi kodu</label><div class="row"><input id="code" placeholder="Örn. AYSE10" autocomplete="off" maxlength="25"><button class="cta">Uygula</button></div><span role="alert"></span></form>`
 }
 function basketImage(row){
   if(!row.custom)return media(row.form?'bar':row.pick%2?'ten':'pack',row.n,itemName(row))
+  if(row.custom.length===8){
+    return `<span class="basket-box carton-thumb">${cartonItems(row.custom).map(i=>media(i<4?'pack':'bar',i%4)).join('')}</span>`
+  }
   const contents=row.custom.flatMap((qty,n)=>Array.from({length:qty},()=>media('single',n))).join('')
   return `<span class="basket-box">${contents}</span>`
 }
@@ -146,19 +184,20 @@ function showCart(){
     <a href="${r.custom?'#kutum/'+r.custom.join('-'):url(r.n,r.form)}" data-fl="${r.custom?'box':r.n}" class="itempic" aria-label="${itemName(r)}">${basketImage(r)}</a>
     <div><div class="row"><strong>${itemName(r)}</strong>${trigger('del',i,'Ürünü kaldır','iconbtn','x')}</div>
     <small>${itemInfo(r)}</small>
-    ${lineCost(r)<r.price*r.qty-0.01?'<small class="saving">Koli fiyatı uygulandı</small>':''}
+    ${lineCost(r)<r.price*r.qty-0.01?'<small class="saving">Toplu alım fiyatı uygulandı</small>':''}
     <div class="row">${stepper('qty',i,r.qty,itemName(r))}<b>${money(lineCost(r))}</b></div></div></article>`).join('')}</div>
-    ${promos()}${cost()}
-    <button class="cta full" data-do="checkout">Ödemeye geç ${icon('arrow')}</button>
+    ${promos()}${cost()}${minimumNotice()}
+    <button class="cta full" data-do="checkout" ${orderGap()?"disabled":""}>Ödemeye geç ${icon('arrow')}</button>
     <button class="under center" data-do="close">Alışverişe devam et</button><p class="small">Demo sepeti · Fiyatlar temsilidir.</p>`)
 }
 function checkout(){
+  if(!cart.length||orderGap())return showCart()
   const plan=cart.some(r=>r.subscription)
   show(plan?'Abonelik onayı':'Misafir alışverişi',`<div class="checkout"><p>${plan?'Aylık gönderim için demo hesabı kullanılıyor.':'Üye olmadan devam ediyorsun.'}</p>
     <div class="sample"><strong>Örnek teslimat</strong><p>Kadıköy, İstanbul</p><strong>Ödeme simülasyonu</strong><p>Kart bilgisi alınmaz. Tahsilat, gönderim ve gerçek üyelik yapılmaz.</p></div>
-    ${promos()}${cost()}
+    ${promos()}${cost()}${minimumNotice()}
     ${plan?'<p class="small">Elçi indirimi yalnızca bu siparişe uygulanır. Sonraki gönderimler aylık abonelik fiyatı üzerinden hesaplanır.</p>':''}
-    <button class="cta full" data-do="finish">Demo siparişi tamamla ${icon('check')}</button>
+    <button class="cta full" data-do="finish" ${orderGap()?"disabled":""}>Demo siparişi tamamla ${icon('check')}</button>
     <button class="under center" data-do="cart">Sepete dön</button></div>`,'drawer checkout-mode')
 }
 function nextMonth(date=new Date()){
@@ -168,7 +207,7 @@ function nextMonth(date=new Date()){
   return d.toISOString()
 }
 function finish(){
-  if(!cart.length)return
+  if(!cart.length||orderGap())return showCart()
   const fresh=cart.filter(r=>r.subscription).map(row=>({...row,next:nextMonth()}))
   plans.push(...fresh)
   store('plans',plans)
@@ -205,7 +244,7 @@ function shareBox(){
   if(coupon)share.searchParams.set('ref',tastes.find(t=>t.code===coupon).slug)
   show('Kutunu paylaş',`<div class="prose"><p>${itemInfo({custom:box})}</p><label>Bu demoya özel bağlantı<input readonly id="share-url"></label>
     <button class="cta full" data-do="copy">Bağlantıyı kopyala</button>
-    <p class="small">Bu bağlantı demoyu açtığın bilgisayarda çalışır.</p></div>`)
+    <p class="small">Bağlantıyı açtığında kutundaki seçimler hazır olacak.</p></div>`)
   $('#share-url').value=share.href
 }
 const actions={
@@ -217,12 +256,7 @@ const actions={
   amount:(_,dir)=>{amount=Math.max(1,amount+dir);updatePrice()},
   add:()=>add(product.n,product.form,choice,regular,amount),
   'creator-add':n=>{coupon=tastes[n].code;add(n)},
-  size:n=>{if(n===capacity)return;capacity=n;while(sum(box)>n)box[box.indexOf(Math.max(...box))]--;all('.builder .choices button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===n));updateBox()},
-  box:(n,dir)=>{if(dir>0?sum(box)<capacity:box[n]>0)box[n]+=dir;updateBox()},
-  'remove-slot':n=>{box[n]--;updateBox()},
-  reset:()=>{box=[0,0,0,0];updateBox()},
-  fill:()=>{while(sum(box)<capacity)box[box.indexOf(Math.min(...box))]++;updateBox()},
-  'box-add':()=>{if(sum(box)===capacity)add(box.indexOf(Math.max(...box)),0,capacity===6?0:1,false,1,box)},
+  'box-add':()=>addCarton(box),
   share:shareBox,
   copy:async()=>{const field=$('#share-url');field.select();try{await navigator.clipboard.writeText(field.value);$('[data-do="copy"]').textContent='Bağlantı kopyalandı'}catch{$('[data-do="copy"]').textContent='Kopyalamak için ⌘C veya Ctrl+C'}},
   qty:(i,dir)=>{cart[i].qty+=dir;if(cart[i].qty<=0)cart.splice(i,1);syncCart();showCart()},
@@ -232,8 +266,7 @@ const actions={
   cancel:i=>info('Aboneliği iptal et',`<p>${itemName(plans[i])} için demo gönderimlerini durdurmak istiyor musun?</p><button class="cta" data-do="end" data-n="${i}">Aboneliği iptal et</button><button class="under" data-do="account">Vazgeç</button>`),
   end:i=>{plans.splice(i,1);account()},
   ingredients:n=>info(tastes[n].name,`${media('macro',n)}${ingredients(n)}<a href="${url(n)}" class="cta">Ürünü incele ${icon('arrow')}</a>`),
-  about:()=>info('prottie','<p>Prottie, ANL Gıda fabrikalarında üretilen şeker ilavesiz, yüksek proteinli kornet ve tablet çikolatalardan oluşuyor.</p><p>Dört tadı da iki farklı şekilde deneyebilirsin.</p><a href="#magaza" class="cta">Mağazaya git</a>'),
-  faq:()=>info('Sık sorulan sorular','<h3>Üye olmam gerekir mi?</h3><p>Tek seferlik alışverişte misafir olarak devam edebilirsin. Aboneliğini yönetmek için bir hesap gerekir.</p><h3>Kutumu karıştırabilir miyim?</h3><p>6 veya 10 kornet için tatları dilediğin gibi dağıtabilirsin.</p><h3>Soğuk kargo gerekiyor mu?</h3><p>Hayır, yaz aylarında da özel soğuk paketleme gerekmiyor.</p>'),
+  faq:()=>info('Sık sorulan sorular','<h3>Üye olmam gerekir mi?</h3><p>Tek seferlik alışverişte misafir olarak devam edebilirsin. Aboneliğini yönetmek için bir hesap gerekir.</p><h3>Kutumu karıştırabilir miyim?</h3><p>6’lı kornet paketleriyle tekli tabletleri aynı koliye koyabilirsin. Kalan yeri kutunu oluştururken görebilirsin.</p><h3>Soğuk kargo gerekiyor mu?</h3><p>Hayır, yaz aylarında da özel soğuk paketleme gerekmiyor.</p>'),
   recipe:()=>info('Çıtır yoğurt kasesi',`${media('macro',1)}<p>Bir kâse süzme yoğurdun üzerine bir muz dilimle. Chocolate Cookie korneti iri parçalar hâlinde kır. Çıtır kalması için yemeden hemen önce ekle.</p><button class="cta" data-do="cookie">6’lı korneti sepete ekle</button>`),
   cookie:()=>add(1),
   ambassador:()=>show('prottie elçisi ol',`<form id="ambassador" class="prose"><p>Başvuru önizlemesi. Bilgiler kaydedilmez veya gönderilmez.</p>
