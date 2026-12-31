@@ -116,12 +116,22 @@ function syncCart(){
   $('[data-count]').textContent=count
   $('.bag').setAttribute('aria-label','Sepeti aç, '+count+' ürün')
 }
+function afterAdd(){
+  syncCart()
+  // Keep the current category, sort and scroll position when already shopping.
+  if(location.hash.split('/')[0]!=='#magaza'){
+    history.replaceState({...history.state,y:scrollY},'')
+    history.pushState({y:0},'','#magaza')
+    route()
+  }
+  showCart()
+}
 function add(n,form=0,pick=0,subscription=false,qty=1,custom=null){
   const p=packs[form][pick],id=[n,form,pick,subscription,custom?.join('-')].join('.')
   const old=cart.find(row=>row.id===id)
   if(old)old.qty+=qty
   else cart.push({id,n,form,pick,subscription,custom:custom?.slice(),qty,price:p.price*(subscription?.9:1)})
-  syncCart();showCart()
+  afterAdd()
 }
 function cartonItems(counts){
   return counts.flatMap((qty,i)=>Array(qty).fill(i))
@@ -132,7 +142,7 @@ function addCarton(counts){
   const old=cart.find(row=>row.id===id)
   if(old)old.qty++
   else cart.push({id,custom:counts.slice(),price:koli.price(counts),qty:1})
-  syncCart();showCart()
+  afterAdd()
 }
 function itemName(row){
   if(row.custom?.length===8){
