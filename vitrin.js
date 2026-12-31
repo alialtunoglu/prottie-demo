@@ -1,8 +1,8 @@
 'use strict'
 
-// Each scene pairs two different flavours. Product links and the quick buy
+// Pair each cone with its matching tablet. Product links and the quick buy
 // use catalogue indices, shared with the shop and the packing screen.
-const pairs = [[0,6],[2,7],[1,4],[3,5]]
+const pairs = [0,2,1,3].map(n=>[n,n+4])
 const rotationIcon = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 17C6 17 2 15 2 12S6 7 12 7s10 2 10 5q0 2-4 3.5M9.5 13.5 13 17l-3.5 3.5"/></svg>'
 const proteinIcon = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 13.5C11 10 14 11 15.5 13c1.4-1.1 3.7-1.7 5.5-.9l.4 7.1c-1.8-.1-3.4.4-5.4 1.2-3.2 1.2-9.5 1.4-13.2-1.3-.8-.6-.9-1.2-.7-2.2L4 6.3c.2-1.1.8-1.9 2-2.3l3.3-1.2c.8-.3 1.5.1 1.9.8l1.2 2.5c.3.8 0 1.4-.6 1.7l-1.7.9c-.6.3-1.2.2-1.7-.3l-.9-1.1M8 8.2l.5 5.3-.8 1.6"/></svg>'
 function sceneMarkup(){
@@ -10,9 +10,8 @@ function sceneMarkup(){
  <div class="backdrop" aria-hidden="true">${pairs.map(()=>'<i></i>').join('')}</div>
  <div class="wrap duo-inner">
   <div class="duo-copy">
-   <h1 id="duo-heading">Hem tatlı.<br>Hem <em>güçlü.</em></h1>
-   <p>Şeker ilavesiz, yüksek proteinli atıştırmalık</p>
-   <div class="duo-symbols"><span>${icon('sugar')} Şeker ilavesiz</span><span>${proteinIcon} Yüksek protein</span></div>
+   <div class="duo-symbols"><span>${icon('sugar')} Şeker ilavesiz</span><span>${proteinIcon} <b data-protein></b></span></div>
+   <h1 id="duo-heading">Proteini <em>tatlıya</em> <span>bağladık.</span></h1>
    <div class="duo-actions"><a class="cta pale" href="#magaza">Mağazayı keşfet ${icon('out')}</a>
    <a class="duo-open" href="#deneyim">${rotationIcon} Korneti aç</a></div>
   </div>
@@ -43,13 +42,19 @@ function bindScene(){
     const reading=stage.contains(document.activeElement)||$('.duo-controls:hover,.duo-tags button:hover',stage)
     if(!panel.open&&!reading&&!order.matches(':hover'))advance(1,false)
     else schedule()
-  },7500)
+  },3750)
  }
  function select(i){
    format=i
    tags.forEach((btn,j)=>btn.setAttribute('aria-pressed',String(format===j)))
-   order.innerHTML=renderOrder(pairs[index][format])
-   fade($('.offer-photo img',order),[{opacity:.35,transform:'translateY(5px)'},{opacity:1,transform:'none'}],370)
+   const sku=pairs[index][format]
+   const {n,form}=catalogue[sku]
+   // Protein grams per 100 g are the percentage by weight.
+   const value=nutritionPer100g[(form?'tablet/':'kornet/')+tastes[n].id]?.[1]
+   const percent=Number.isFinite(value)?value:20 // Geçici sunum değeri
+   $('[data-protein]',stage).textContent='%'+percent.toLocaleString('tr-TR')+' Protein'
+   order.innerHTML=renderOrder(sku)
+   fade($('.offer-photo img',order),[{opacity:.35,transform:'translateY(5px)'},{opacity:1,transform:'none'}],185)
  }
  function advance(delta,manual=true){
    if(manual)paused=true

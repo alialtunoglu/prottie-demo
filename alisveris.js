@@ -111,38 +111,168 @@ function reel(n){
   swipe($('.panel'),dir=>reel((n+dir+tastes.length)%tastes.length))
 }
 function syncCart(){
-  const count=sum(cart.map(i=>i.qty))
   store('cart',cart);store('coupon',coupon)
+  updateBag()
+}
+function updateBag(){
+  const count=sum(cart.map(i=>i.qty))
   $('[data-count]').textContent=count
   $('.bag').setAttribute('aria-label','Sepeti aç, '+count+' ürün')
 }
-function afterAdd(){
-  syncCart()
-  // Keep the current category, sort and scroll position when already shopping.
-  if(location.hash.split('/')[0]!=='#magaza'){
-    history.replaceState({...history.state,y:scrollY},'')
-    history.pushState({y:0},'','#magaza')
-    route()
+function flightOrigin(source){
+  const card=source.closest('.purchase,.stock,.an-order,.detail')
+  const images=card?card.querySelectorAll('.offer-photo img,.stockshot img:not(.switch),.an-product img,.pictures img'):
+    source.id==='add-box'?document.querySelectorAll('.tk-case'):[]
+  for(const image of images){
+    const r=image.getBoundingClientRect()
+    if(r.width && r.height && r.top+r.height/2>70 && r.top+r.height/2<innerHeight && r.left+r.width/2>0 && r.left+r.width/2<innerWidth)return image
   }
-  showCart()
+  return source
 }
-function add(n,form=0,pick=0,subscription=false,qty=1,custom=null){
+async function flyToBag(row,start,mobile,hero){
+  const bag=$('.mast .bag'), icon=bag.querySelector('svg')||bag
+  const end=icon.getBoundingClientRect()
+  const x=start.left+start.width/2, y=start.top+start.height/2
+  const dx=end.left+end.width/2-x, dy=end.top+end.height/2-y
+  const bend=Math.min(90,innerWidth*.2,Math.abs(dy)*.24)
+  const parcel=document.createElement('div')
+  parcel.className='bag-flight'
+  parcel.setAttribute('aria-hidden','true')
+  parcel.style.cssText=`position:fixed;pointer-events:none;z-index:9999;left:${x-36}px;top:${y-48}px;width:72px;height:96px;display:grid;place-items:center;filter:drop-shadow(0 6px 6px #0003)`
+  parcel.innerHTML=basketImage(row)
+  if(row.custom)parcel.firstElementChild.style.cssText="width:100%;height:72px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)"
+  for(const img of parcel.querySelectorAll('img')){
+    img.style.cssText='width:100%;height:100%;object-fit:contain;min-width:0;min-height:0'
+    img.fetchPriority='high'
+  }
+  document.body.append(parcel)
+  // Lift away from the tap, then accelerate along an arc into the bag.
+  const frames=Array.from({length:41},(_,i)=>{
+    const t=i/40, arc=Math.sin(Math.PI*t)
+    const px=dx*t+(x>innerWidth*.5?-1:1)*bend*arc
+    const py=dy*t-Math.min(82,y*.24)*arc
+    const scale=(.36+.64*Math.min(1,t*5))*(1-.92*t*t*t)
+    return {transform:`translate3d(${px}px,${py}px,0) rotate(${-16*Math.sin(2*Math.PI*t)}deg) scale(${scale})`,opacity:Math.min(1,t*14,(1-t)*18)}
+  })
+  if(!mobile){
+    const edge=innerWidth-46
+    const reach=Math.min(1,Math.abs(dy)/490)
+    frames.forEach((frame,i)=>{
+      const t=i/40, arc=Math.sin(Math.PI*t)
+      // Clear the hero artwork along the right margin before turning into the bag.
+      const u=hero?1-Math.pow(1-t,5):t
+      const px=hero?(edge-x)*u+(dx-edge+x)*Math.pow(t,5):dx*t
+      const py=dy*(hero?t*t:t)-arc*Math.min(100,Math.abs(dy)*.3)
+      const size=(.78+.32*Math.sin(Math.PI*Math.min(1,t*1.7)))*(1-.92*t*t)
+      frame.transform=`translate3d(${px}px,${py}px,0) perspective(480px) rotateY(${arc*24}deg) rotate(${-14*reach*Math.sin(2*Math.PI*t)}deg) scale(${size})`
+    })
+  }
+  const flight=parcel.animate(frames,{duration:mobile?550:450,delay:mobile?150:80,fill:'both',easing:mobile?'cubic-bezier(.22,.42,.66,.2)':'cubic-bezier(.32,.08,.5,1)'})
+  await flight.finished.catch(()=>{})
+  parcel.remove()
+  updateBag()
+  bag.animate([{transform:'scale(1)'},{transform:'translateY(2px) scale(1.2)'},{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:280,easing:'ease-out'})
+}
+let lastAddition=0
+async function afterAdd(row,source){
+  const ticket=++lastAddition
+  const mobile=matchMedia('(max-width:760px)').matches
+  const animate=source && !reduce.matches
+  const origin=animate && !mobile?flightOrigin(source):source
+  const start=animate && origin.getBoundingClientRect()
+  if((mobile || animate) && panel.open)panel.close()
+  let page=main.firstElementChild
+  const goShop=!product && location.hash.split('/')[0]!=='#magaza'
+  const interrupted=()=>ticket!==lastAddition || page!==main.firstElementChild || panel.open
+  if(animate){
+    // Persist immediately, but let the visible count land with the parcel.
+    store('cart',cart);store('coupon',coupon)
+    source.animate([{scale:1},{scale:.94},{scale:1}],mobile?150:80)
+    if(origin!==source && origin.tagName==='IMG'){
+      origin.animate([{opacity:1},{opacity:.12,offset:.2},{opacity:.12,offset:.7},{opacity:1}],530)
+    }
+    await flyToBag(row,start,mobile,!!source.closest('.purchase'))
+    if((mobile && !goShop) || interrupted())return
+    if(mobile)await new Promise(resolve=>setTimeout(resolve,150))
+    if(interrupted())return
+    if(mobile && goShop){
+      const exit=main.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-in',fill:'forwards'})
+      await exit.finished.catch(()=>{})
+      exit.cancel()
+      if(interrupted())return
+    }
+  }else syncCart()
+  if(goShop){
+    const enterShop=()=>{
+      if(interrupted())return
+      history.replaceState({...history.state,y:scrollY},'')
+      history.pushState({y:0},'','#magaza')
+      route()
+      page=main.firstElementChild
+    }
+    if(animate && !mobile && document.startViewTransition){
+      document.documentElement.classList.add('cart-arrival')
+      try{
+        await document.startViewTransition(enterShop).finished
+      }finally{
+        document.documentElement.classList.remove('cart-arrival')
+      }
+      if(interrupted())return
+    }else{
+      enterShop()
+      if(animate && !mobile)fade(page,[{transform:'translateY(10px)'},{transform:'none'}],220)
+    }
+    if(animate && mobile){
+      fade($('.market'),[{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],300)
+      const sku=row.form*4+row.n
+      all('.market .grid > *').slice(0,4).forEach((card,i)=>{
+        fade(card,[{opacity:0},{opacity:1}],240,i*38)
+        if(!row.custom && card.querySelector('.take[data-n="'+sku+'"]')){
+          fade(card,[{boxShadow:'0 0 0 2px #201a122e'},{boxShadow:'0 0 0 2px transparent'}],850,250)
+        }
+      })
+    }
+  }
+  if(mobile)return
+  showCart()
+  const line=panel.querySelectorAll('.lines .line')[cart.indexOf(row)]
+  if(!line)return
+  if(line.getBoundingClientRect().bottom>panel.getBoundingClientRect().bottom){
+    panel.scrollTop+=line.getBoundingClientRect().top-panel.getBoundingClientRect().top-$('.panel-head',panel).offsetHeight-12
+  }
+  if(animate){
+    line.querySelector('.itempic').animate([{scale:.9},{scale:1.04},{scale:1}],{duration:370,delay:100,fill:'backwards'})
+    line.querySelector('output').animate([{scale:1},{scale:1.25},{scale:1}],{duration:320,delay:210})
+  }
+}
+// Only suppress repeated desktop activations of the same item during its flight.
+let lastTap
+function duplicateTap(id){
+  if(matchMedia('(max-width:760px)').matches)return false
+  const now=performance.now()
+  if(lastTap?.id===id && now-lastTap.time<530)return true
+  lastTap={id,time:now}
+  return false
+}
+function add(n,form=0,pick=0,subscription=false,qty=1,source=null,custom=null){
   const p=packs[form][pick],id=[n,form,pick,subscription,custom?.join('-')].join('.')
+  if(duplicateTap(id))return
   const old=cart.find(row=>row.id===id)
   if(old)old.qty+=qty
   else cart.push({id,n,form,pick,subscription,custom:custom?.slice(),qty,price:p.price*(subscription?.9:1)})
-  afterAdd()
+  afterAdd(old||cart[cart.length-1],source)
 }
 function cartonItems(counts){
   return counts.flatMap((qty,i)=>Array(qty).fill(i))
 }
-function addCarton(counts){
+function addCarton(counts,source){
   if(!koli.status(counts).valid||!sum(counts))return
   const id='koli.'+counts.join('-')
+  if(duplicateTap(id))return
   const old=cart.find(row=>row.id===id)
   if(old)old.qty++
   else cart.push({id,custom:counts.slice(),price:koli.price(counts),qty:1})
-  afterAdd()
+  afterAdd(old||cart[cart.length-1],source)
 }
 function itemName(row){
   if(row.custom?.length===8){
@@ -198,7 +328,9 @@ function showCart(){
     <div class="row">${stepper('qty',i,r.qty,itemName(r))}<b>${money(lineCost(r))}</b></div></div></article>`).join('')}</div>
     ${promos()}${cost()}${minimumNotice()}
     <button class="cta full" data-do="checkout" ${orderGap()?"disabled":""}>Ödemeye geç ${icon('arrow')}</button>
-    <button class="under center" data-do="close">Alışverişe devam et</button><p class="small">Demo sepeti · Fiyatlar temsilidir.</p>`)
+    ${location.hash.split('/')[0]==='#magaza'
+      ? '<button class="under center" data-do="close">Alışverişe devam et</button>'
+      : '<a class="under center" href="#magaza">Alışverişe devam et</a>'}<p class="small">Demo sepeti · Fiyatlar temsilidir.</p>`)
 }
 function checkout(){
   if(!cart.length||orderGap())return showCart()
@@ -264,9 +396,9 @@ const actions={
   choose:n=>{choice=n;updatePrice()},
   frequency:n=>{regular=!!n;updatePrice()},
   amount:(_,dir)=>{amount=Math.max(1,amount+dir);updatePrice()},
-  add:()=>add(product.n,product.form,choice,regular,amount),
-  'creator-add':n=>{coupon=tastes[n].code;add(n)},
-  'box-add':()=>addCarton(box),
+  add:(_,dir,source)=>add(product.n,product.form,choice,regular,amount,source),
+  'creator-add':(n,dir,source)=>{coupon=tastes[n].code;add(n,0,0,false,1,source)},
+  'box-add':(_,dir,source)=>addCarton(box,source),
   share:shareBox,
   copy:async()=>{const field=$('#share-url');field.select();try{await navigator.clipboard.writeText(field.value);$('[data-do="copy"]').textContent='Bağlantı kopyalandı'}catch{$('[data-do="copy"]').textContent='Kopyalamak için ⌘C veya Ctrl+C'}},
   qty:(i,dir)=>{cart[i].qty+=dir;if(cart[i].qty<=0)cart.splice(i,1);syncCart();showCart()},
@@ -278,7 +410,7 @@ const actions={
   ingredients:n=>info(tastes[n].name,`${media('macro',n)}${ingredients(n)}<a href="${url(n)}" class="cta">Ürünü incele ${icon('arrow')}</a>`),
   faq:()=>info('Sık sorulan sorular','<h3>Üye olmam gerekir mi?</h3><p>Tek seferlik alışverişte misafir olarak devam edebilirsin. Aboneliğini yönetmek için bir hesap gerekir.</p><h3>Kutumu karıştırabilir miyim?</h3><p>6’lı kornet paketleriyle tekli tabletleri aynı koliye koyabilirsin. Kalan yeri kutunu oluştururken görebilirsin.</p><h3>Soğuk kargo gerekiyor mu?</h3><p>Hayır, yaz aylarında da özel soğuk paketleme gerekmiyor.</p>'),
   recipe:()=>info('Çıtır yoğurt kasesi',`${media('macro',1)}<p>Bir kâse süzme yoğurdun üzerine bir muz dilimle. Chocolate Cookie korneti iri parçalar hâlinde kır. Çıtır kalması için yemeden hemen önce ekle.</p><button class="cta" data-do="cookie">6’lı korneti sepete ekle</button>`),
-  cookie:()=>add(1),
+  cookie:(_,dir,source)=>add(1,0,0,false,1,source),
   ambassador:()=>show('prottie elçisi ol',`<form id="ambassador" class="prose"><p>Başvuru önizlemesi. Bilgiler kaydedilmez veya gönderilmez.</p>
     <label>Adın<input required maxlength="70"></label><label>Sosyal medya hesabın<input required></label>
     <label>Takipçi sayın<input type="number" min="0" required></label><label>Neden prottie?<textarea required rows="3"></textarea></label>

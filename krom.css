@@ -69,3 +69,15 @@
 .chapter-copy a{vertical-align:middle}
 @media(min-width:761px){.turn-cone{margin-top:14px}}
 @media(max-width:760px){.turn-cone{font-size:13px}}
+
+@media(min-width:761px){
+ #sheet:has(.lines)::backdrop{background:#15151524;backdrop-filter:none}
+ #sheet[open]:has(.lines){animation-duration:.32s}
+}
+@media(min-width:761px) and (prefers-reduced-motion:no-preference){
+ #sheet[open]:has(.lines)::backdrop{animation:cart-shade .32s ease-out}
+ :root.cart-arrival::view-transition-old(root){animation:cart-out .29s ease-in-out both;mix-blend-mode:normal;z-index:1}
+ :root.cart-arrival::view-transition-new(root){animation:none;mix-blend-mode:normal}
+}
+@keyframes cart-out{to{opacity:0}}
+@keyframes cart-shade{from{background:transparent}}

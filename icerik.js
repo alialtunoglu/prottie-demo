@@ -6,7 +6,7 @@ const icStep = 360 / icProducts.length
 const icCount = i => String(i).padStart(2,'0')
 
 function icerikMarkup(){
- return `<section id="icindekiler" class="ic" aria-labelledby="ic-title">
+ return `<section id="icindekiler" class="ic" aria-label="İçindekiler ve besin değerleri">
  <div class="ic-layout wrap">
   <div class="ic-wheel" role="group" aria-label="Ürün seçimi" aria-describedby="ic-help">
    <p id="ic-help" hidden>Rastgele bir ürün için Çevir'e bas. Kendin seçmek için çarkı sürükle, pakete dokun veya yön tuşlarını kullan.</p>
@@ -34,18 +34,15 @@ function icerikMarkup(){
    </div>
   </div>
   <div class="ic-label">
-   <div class="ic-heading">
-    <h2 id="ic-title">İçindekiler</h2>
-    <span class="ic-result" aria-hidden="true"></span>
-   </div>
    <span class="ic-status" role="status" aria-atomic="true"></span>
    <div class="ic-index">
      <span class="ic-type">${formNames[0]} · ${packs[0][0].title}</span>
+     <span class="ic-result" aria-hidden="true"></span>
      <span aria-hidden="true"><span class="ic-number">01</span> / ${icCount(icProducts.length)}</span>
    </div>
    <div id="ic-label">
     ${icProducts.map(([n,form],i)=>`<article class="ic-copy" ${i?'inert':''}>
-     <h3>${tastes[n].name}</h3>
+     <h2>${tastes[n].name}</h2>
      <div class="ic-description">${ingredients(n,form,true)}</div>
      ${nutritionTable(n,form)}
     </article>`).join('')}

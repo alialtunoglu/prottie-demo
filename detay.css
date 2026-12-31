@@ -116,8 +116,19 @@
 @media(max-width:760px){
  .detail .mini-nav{padding:10px 0 15px}
  .detail .options h1{margin-block:16px 8px}
- .detail .nutrition{margin-top:14px}
- .detail .buy .stepper button{height:48px}
+ .detail .buy{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 0;margin-inline:calc(-1 * var(--g));padding:10px var(--g) max(12px,env(safe-area-inset-bottom));background:#fffefa;box-shadow:0 -6px 20px #0000000d;border-top:1px solid #0001}
+ .detail .buy .cta{width:100%}
+ .detail .buy .nutrition{grid-column:1/-1;margin:0;border:0}
+ .detail .buy .nutrition caption{padding-bottom:5px}
+ .detail .buy .nutrition th{padding-top:6px}
+ .detail .buy .nutrition td{padding-block:2px 0}
+ .detail .buy .nutrition th+th:before{top:7px}
+ .detail .buy .nutrition td+td:before{bottom:1px}
+ html:has(.detail){scroll-padding-bottom:calc(148px + env(safe-area-inset-bottom))}
+ .detail .buy .stepper{position:relative;border:none;color:white;background:#111;border-radius:7px 0 0 7px;height:50px}
+ .detail .buy .stepper:after{content:"";position:absolute;right:0;top:12px;bottom:12px;width:1px;background:#fff5}
+ .detail .buy .cta{background:#111;color:white;border-radius:0 7px 7px 0;height:50px}
+ .detail .buy .stepper button{height:48px;color:inherit}
 }
 @media(max-width:365px){
  .detail .nutrition caption>small{font-size:11px}

@@ -285,9 +285,9 @@
   }
 
   const oldAdd=actions['box-add']
-  actions['box-add']=()=>{
+  actions['box-add']=(...args)=>{
     if(purchase||!sum(box)||!koli.status(box).valid||exchange!==null)return
-    if(!root||closed||reduce.matches)return oldAdd()
+    if(!root||closed||reduce.matches)return oldAdd(...args)
     seal(true)
     const button=within('#add-box')
     button.setAttribute('aria-busy','true')
@@ -296,7 +296,7 @@
       purchase=0
       button.removeAttribute('aria-busy')
       paintTotal()
-      oldAdd()
+      oldAdd(...args)
     },720)
   }
   actions.fill=()=>{

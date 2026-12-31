@@ -110,7 +110,14 @@ function productPage(n,form){
    all('.mini-nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
  },{passive:true})
  // Keep the nutrition row in view while the gallery scrolls past the order column.
+ const mobile=matchMedia('(max-width:760px)')
+ const nutrition=$('.nutrition',opts), buy=$('.buy',opts)
  const fit=()=>{
+  if(mobile.matches){
+   if(nutrition.parentNode!==buy)buy.prepend(nutrition)
+   return
+  }
+  if(nutrition.parentNode===buy) $('.description',opts).after(nutrition)
   const top=$('#header').offsetHeight+16
   const overflow=opts.offsetHeight+top+16-innerHeight
   const rows=['h1','.description','.nutrition'].map(selector=>$(selector,opts).offsetTop)
@@ -118,7 +125,7 @@ function productPage(n,form){
   opts.style.setProperty('--stick',top-start+'px')
  }
  const resize=new ResizeObserver(fit)
- resize.observe(opts);window.addEventListener('resize',fit)
+ fit();resize.observe(opts);window.addEventListener('resize',fit)
  stopPage=()=>{resize.disconnect();window.removeEventListener('resize',fit)}
  updatePrice()
  all('.tile').forEach((el,i)=>fade(el,[{opacity:.15,translate:'0 12px'},{opacity:1,translate:'0 0'}],625,42*i))
@@ -185,10 +192,10 @@ Object.assign(actions,{
  search,zoom,picture:showPhoto,
  up:()=>scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'}),
  benefit:()=>info('Her ay %10 indirim',`<p>Kornet veya tabletini seçip “Aylık abonelik”i işaretle. Her gönderide %10 indirim kazanırsın. Aboneliğim’den ara verebilir, tadı değiştirebilir veya aboneliğini iptal edebilirsin.</p><a href="#magaza" class="cta">Mağazaya git ${icon('arrow')}</a>`),
- quick:i=>{
+ quick:(i,dir,source)=>{
   const a=catalogue[i]
-  if(a.mix)addCarton(a.mix)
-  else add(a.n,a.form)
+  if(a.mix)addCarton(a.mix,source)
+  else add(a.n,a.form,0,false,1,source)
  }
 })
 const onScreen=el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.top<innerHeight*.6&&r.bottom>innerHeight*.4}
@@ -210,7 +217,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-do]')
  if(b&&!b.disabled){
    const {do:name,n,dir}=b.dataset
-   actions[name](+n,+dir)
+   actions[name](+n,+dir,b)
    if(!e.detail&&!b.isConnected){
     const key=`button[data-do="${name}"]${n!==undefined?'[data-n="'+n+'"]':''}${dir?'[data-dir="'+dir+'"]':''}`
     $(key)?.focus({preventScroll:true})
